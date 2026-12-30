@@ -39,6 +39,8 @@ _cli_keys_only=${SSH_KEYS_ONLY:-}
 
 step "Библиотеки и демоны"
 xui_assets_install
+install -m 700 "$DIR/tools/xui-doctor.py" /usr/local/sbin/xui-doctor
+install -m 700 "$DIR/tools/xui-udp.py" /usr/local/sbin/xui-udp.py
 install -m 700 "$DIR/bin/xui-fw-sync" /usr/local/sbin/xui-fw-sync
 ok "xui-fw-sync: свой API-токен, http/https определяется пробой"
 if [[ -x /usr/local/sbin/xui-warp || -r $WARP_ENV ]]; then
