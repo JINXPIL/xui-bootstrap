@@ -221,6 +221,10 @@ update_core() {
   latest=$(_latest_tag || true)
   [[ -n $latest ]] || { warn "core: не удалось узнать последнюю версию Xray (GitHub недоступен) — пропускаю"; return 0; }
   latest_num="${latest#v}"
+  if [[ ! $cur =~ ^[0-9]+(\.[0-9]+){2}$ || ! $latest =~ ^v[0-9]+(\.[0-9]+){2}$ ]]; then
+    warn "core: нет надёжной пары версий для обновления и отката ($cur → $latest), установка отменена"
+    return 1
+  fi
 
   if [[ "$cur" == "$latest_num" ]]; then
     ok "Xray уже последней версии ($cur) — обновление не требуется"; return 0
@@ -246,16 +250,19 @@ update_core() {
 
   info "Обновляю ядро Xray: ${cur} → ${latest_num} …"
   if ! api POST "panel/api/server/installXray/$latest" 2>/dev/null | jq -e '.success' >/dev/null 2>&1; then
-    warn "core: установка $latest не удалась (API) — версия ядра не изменена"; return 0
+    warn "core: API не подтвердил установку $latest, проверь версию и состояние ядра"; return 1
   fi
-  if _xray_up; then ok "Xray обновлён до $(xui_xray_version) и работает"; return 0; fi
+  if _xray_up; then
+    local actual
+    actual=$(xui_xray_version)
+    if [[ $actual == "$latest_num" ]]; then ok "Xray обновлён до $actual и работает"; return 0; fi
+    warn "Ядро работает, но версия ${actual:-?} отличается от $latest_num. Автоматический откат пропущен"
+    return 1
+  fi
 
   warn "Xray $latest_num не поднялся — ОТКАТ на $cur"
-  if [[ $cur == '?' ]]; then
-    warn "Откат невозможен (прежняя версия неизвестна). Панель → выбери рабочую версию Xray"; return 1
-  fi
-  if api POST "panel/api/server/installXray/v$cur" 2>/dev/null | jq -e '.success' >/dev/null 2>&1 && _xray_up; then
-    ok "Откат выполнен — Xray снова $cur и работает"; return 0
+  if api POST "panel/api/server/installXray/v$cur" 2>/dev/null | jq -e '.success' >/dev/null 2>&1 && _xray_up && [[ $(xui_xray_version) == "$cur" ]]; then
+    warn "Откат выполнен — Xray снова $cur и работает, обновление не выполнено"; return 1
   fi
   warn "Откат не поднял ядро. Вручную: x-ui restart; journalctl -u x-ui -n 50"
   return 1
