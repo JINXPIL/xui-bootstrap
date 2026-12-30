@@ -301,6 +301,16 @@ assert x["network"] == "xhttp" and x["port"] == 443
 assert x["reality-opts"].get("support-x25519mlkem768") is True, "PQ-флаг должен быть в reality-opts"
 assert "support-x25519mlkem768" not in x, "PQ-флаг уровнем выше игнорируется"
 assert x.get("client-fingerprint") == "chrome"
+rules = d["rules"]
+for service in ("youtube", "telegram", "tiktok"):
+    pos = rules.index(f"GEOSITE,{service},MEDIA")
+    assert pos < min(rules.index("GEOSITE,google,AI"), rules.index("GEOSITE,category-ru,DIRECT"))
+assert rules.index("GEOIP,telegram,MEDIA,no-resolve") < rules.index("GEOIP,RU,DIRECT")
+for target in ("DOMAIN-SUFFIX,gemini.google.com", "DOMAIN,content-push.googleapis.com"):
+    reject = f"AND,((NETWORK,udp),(DST-PORT,443),({target})),REJECT"
+    assert rules.index(reject) < rules.index(target + ",AI") < rules.index("GEOSITE,google,AI")
+groups = {g["name"]: g for g in d["proxy-groups"]}
+assert groups["MEDIA"]["proxies"][0] == groups["AI"]["proxies"][0] == "PROXY"
 for g in d["proxy-groups"]:
     assert all(n in px or n in ("PROXY", "DIRECT") for n in g["proxies"]), g["name"]
 PY
