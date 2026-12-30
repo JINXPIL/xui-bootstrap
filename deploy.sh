@@ -11,7 +11,7 @@ O=(-p "$PORT" -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=15)
 if command -v ssh-copy-id >/dev/null; then ssh-copy-id "${O[@]}" "$T" 2>/dev/null || true; fi
 
 # что кладём на сервер: скрипты, модули, шаблоны, systemd/nft, демон, конфиг
-files=(bootstrap.sh config.env lib bin inbounds systemd nftables)
+files=(bootstrap.sh config.env lib bin tools inbounds systemd nftables)
 [[ -d site ]] && files+=(site)
 
 tar -czf - "${files[@]}" \
