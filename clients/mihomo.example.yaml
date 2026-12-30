@@ -124,11 +124,11 @@ proxies:
 
 proxy-groups:
   - name: "PROXY"
-    type: fallback                   # Hysteria2 (UDP) основной: ТСПУ режет длинные TCP-сессии,
-                                     # QUIC это обходит; при блоке UDP — автоматом XHTTP-Reality
-    url: "http://cp.cloudflare.com/generate_204"
-    interval: 300
-    tolerance: 50
+    type: fallback
+    url: "https://cp.cloudflare.com/generate_204"
+    interval: 90
+    timeout: 5000
+    max-failed-times: 3
     proxies:
       - "Hysteria2"
       - "XHTTP-Reality"
@@ -140,12 +140,31 @@ proxy-groups:
       - "XHTTP-Reality"
       - "Hysteria2"
 
+  # При зависании видео можно вручную сравнить TCP и UDP отдельно от AI.
+  - name: "MEDIA"
+    type: select
+    proxies: ["PROXY", "XHTTP-Reality", "Hysteria2"]
+
 rule-providers: {}
 
 rules:
   # локальное — напрямую
   - GEOIP,private,DIRECT,no-resolve
   - GEOSITE,private,DIRECT
+
+  # До общей категории Google и региональных правил. Для Telegram без DNS
+  # используем также IP-базу, без принудительного резолва других доменов.
+  - GEOSITE,youtube,MEDIA
+  - GEOSITE,tiktok,MEDIA
+  - GEOSITE,telegram,MEDIA
+  - GEOIP,telegram,MEDIA,no-resolve
+
+  # Чат и загрузка в Gemini используют одну группу. Для этих адресов
+  # отклоняем QUIC до первого совпадения AI, чтобы браузер повторил по TCP.
+  - AND,((NETWORK,udp),(DST-PORT,443),(DOMAIN-SUFFIX,gemini.google.com)),REJECT
+  - AND,((NETWORK,udp),(DST-PORT,443),(DOMAIN,content-push.googleapis.com)),REJECT
+  - DOMAIN,content-push.googleapis.com,AI
+  - DOMAIN-SUFFIX,googleusercontent.com,AI
 
   # --- Gemini / Google AI и прочее, что блокирует РФ, — ЧЕРЕЗ ПРОКСИ ---
   - DOMAIN-SUFFIX,gemini.google.com,AI
@@ -157,9 +176,6 @@ rules:
   - GEOSITE,google-gemini,AI
   - GEOSITE,openai,AI
   - GEOSITE,google,AI
-  # Gemini/Chrome любят QUIC — не пускаем Google по UDP/443 напрямую,
-  # иначе трафик утекает мимо прокси и «то работает, то нет».
-  - AND,((NETWORK,udp),(DST-PORT,443),(GEOSITE,google)),REJECT
 
   # реклама/трекеры
   - GEOSITE,category-ads-all,REJECT
