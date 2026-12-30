@@ -102,5 +102,38 @@ out=$(FAKE_REJECT=26.10.10 run check); rc=$?
 out=$(run check)
 grep -q 'конфиг загружается' <<<"$out" && pass "конфиг проверяется на копии *.json" || bad "копия конфига без .json не принята ядром"
 
+# Подменяем API и состояние процесса. Скрипт выполняется в дочерней оболочке.
+sed '/^case "${1:-all}" in/,$d' "$UPD" >"$T/functions.sh"
+exercise_core() {
+  XUI_LIB="$ROOT/lib" XUI_DIR="$T/xui" bash -c '
+    source "$1"
+    _need_api() { return 0; }
+    _latest_tag() { echo v26.10.10; }
+    _xray_fetch() { echo /fake; }
+    _xray_compat() { [[ $SCENARIO != reject ]]; }
+    xui_xray_version() { cat "$STATE"; }
+    api() {
+      echo "$2" >>"$EVENTS"
+      if [[ $SCENARIO != mismatch ]]; then echo "${2##*/v}" >"$STATE"; fi
+      echo "{\"success\":true}"
+    }
+    _xray_up() { [[ $SCENARIO != rollback || $(cat "$STATE") == 26.9.30 ]]; }
+    update_core
+  ' bash "$T/functions.sh"
+}
+export STATE="$T/current" EVENTS="$T/events"
+for scenario in reject unknown success mismatch rollback; do
+  echo 26.9.30 >"$STATE"
+  if [[ $scenario == unknown ]]; then echo '?' >"$STATE"; fi
+  : >"$EVENTS"
+  out=$(SCENARIO=$scenario exercise_core); rc=$?
+  n=$(wc -l <"$EVENTS")
+  case "$scenario:$rc:$n:$(cat "$STATE")" in
+    reject:1:0:*|unknown:1:0:*|success:0:1:26.10.10|mismatch:1:1:26.9.30|rollback:1:2:26.9.30)
+      pass "core $scenario" ;;
+    *) bad "core $scenario rc=$rc n=$n $out" ;;
+  esac
+done
+
 echo
 [[ $fail == 0 ]] && { echo "UPDATE: ВСЕ ПРОВЕРКИ ПРОЙДЕНЫ"; exit 0; } || { echo "UPDATE: ЕСТЬ ОШИБКИ"; exit 1; }
