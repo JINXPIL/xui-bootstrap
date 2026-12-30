@@ -124,6 +124,12 @@ reset_state; L warp_register 2>/dev/null; rm -f "$FAKE_STATE/regs"
 out=$(FAKE_TUNNEL=on FAKE_GOOGLE=404 run_warp health); rc=$?
 [[ $rc == 0 && $(swaps) == 0 ]] && pass "здоров → без изменений и без рестарта" || bad "здоров: rc=$rc swaps=$(swaps)"
 
+for code in 429 500 503; do
+  out=$(FAKE_TUNNEL=on FAKE_GOOGLE=$code run_warp health); rc=$?
+  [[ $rc == 1 && $(swaps) == 0 && ! -f $FAKE_STATE/regs && $out == *"google=$code"* ]] \
+    && pass "HTTP $code → без регистрации и рестарта" || bad "HTTP $code: rc=$rc $out"
+done
+
 out=$(FAKE_TUNNEL=off run_warp health); rc=$?
 [[ $rc == 1 && $(swaps) == 0 && $out == *"НЕ перезапускаю"* ]] && pass "туннель мёртв везде → панель НЕ трогаем" || bad "мёртвый туннель: rc=$rc swaps=$(swaps)"
 [[ ! -f $FAKE_STATE/regs ]] && pass "…и бессмысленных перерегистраций нет" || bad "лишние регистрации: $(cat "$FAKE_STATE/regs")"

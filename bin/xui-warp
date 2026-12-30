@@ -61,6 +61,13 @@ cmd_health() {
     return 1
   fi
 
+  # Туннель ответил. Лимит запросов или сбой API не доказывают проблему IP.
+  case "${WARP_HEALTH_DETAIL:-}" in
+    google=429|google=5[0-9][0-9])
+      warn "WARP: $WARP_HEALTH_DETAIL — оставляю IP до следующей проверки"
+      return 1 ;;
+  esac
+
   # rc == 1: туннель жив, Google не отвечает → пробуем другой IP с проверкой
   warn "WARP: $(_explain 1) (${WARP_HEALTH_DETAIL:-}, выход ${WARP_EGRESS:-?}) — ищу другой IP"
   if warp_rotate_verified 2; then
