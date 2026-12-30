@@ -26,6 +26,8 @@ preflight_packages
 # ---------- 1. сетевой стек ----------
 step "Настройка сетевого стека"
 system_tune
+install -m 700 "$DIR/tools/xui-doctor.py" /usr/local/sbin/xui-doctor
+install -m 700 "$DIR/tools/xui-udp.py" /usr/local/sbin/xui-udp.py
 
 # ---------- 2. SSH-порты, фаервол, fail2ban ----------
 step "Базовая безопасность"

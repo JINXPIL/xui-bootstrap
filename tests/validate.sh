@@ -320,6 +320,21 @@ grep -q 'kill -HUP "$p"' lib/ssl.sh && ! grep -q 'reloadcmd "systemctl restart x
 grep -q '^XUI_ACME_DAYS_IP=4' lib/ssl.sh && pass "IP-серт продлевается на ~3-и сутки (было ~5-е)" || bad "интервал продления IP-серта"
 
 echo "== 9. Поведенческие тесты =="
+# shellcheck source=../lib/system.sh
+. "$ROOT/lib/system.sh"
+if [[ $(RAM_AWARE_BUFFERS=0 xui_buffer_limit 524288) == 26214400 &&
+      $(RAM_AWARE_BUFFERS=1 xui_buffer_limit 1048576) == 8388608 &&
+      $(RAM_AWARE_BUFFERS=1 xui_buffer_limit 2097152) == 16777216 &&
+      $(RAM_AWARE_BUFFERS=1 xui_buffer_limit 4194304) == 26214400 ]]; then
+  pass "Лимиты буферов по RAM"
+else
+  bad "Лимиты буферов"
+fi
+if python3 -I tests/doctor_test.py && python3 -I tools/xui-doctor.py all 1; then
+  pass "xui-doctor и UDP"
+else
+  bad "диагностика xui-doctor"
+fi
 for t in warp_test ssl_test idempotency_test update_test xray_test mihomo_test; do
   if bash "tests/$t.sh" >"/tmp/.$t.log" 2>&1; then
     if grep -q 'пропуск' "/tmp/.$t.log" && ! grep -q PASS "/tmp/.$t.log"; then note "$t: $(tail -n1 "/tmp/.$t.log")"
